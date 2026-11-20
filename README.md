@@ -7,6 +7,7 @@ Projet UML réalisé avec PlantUML.
 - `diagrams/source/` : sources PlantUML et style partagé.
 - `diagrams/generated/overview/` : diagramme de classes complet.
 - `diagrams/generated/classes/` : diagrammes isolés par classe.
+- `diagrams/generated/state/` : diagrammes d'états-transitions Mermaid.
 - `docs/reference/` : document PDF de référence du projet.
 
 ## Génération
@@ -21,3 +22,5 @@ java -jar plantuml.jar -tpng -o ../generated/sequence diagrams/source/sequence_d
 
 Les fichiers PNG générés peuvent ensuite être rangés dans `diagrams/generated/`.
 Les diagrammes de séquence sont générés dans `diagrams/generated/sequence/`.
+Les diagrammes d'états-transitions sont générés dans `diagrams/generated/state/`.
+
