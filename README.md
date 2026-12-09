@@ -12,6 +12,7 @@ Projet UML réalisé avec PlantUML.
 - `diagrams/generated/component/` : diagramme de composants.
 - `diagrams/generated/deployment/` : diagramme de déploiement.
 - `docs/reference/Rapport_UML.pdf` : rapport du projet (dernière version).
+- `docs/conformite-composants-deploiement.md` : conformité des diagrammes de composants et de déploiement au cours.
 
 ## Génération
 

@@ -49,12 +49,18 @@ Sys --( ISql
 @enduml
 
 @startuml DiagrammeComposantsInterne
+' Organisation en couches pour limiter les croisements :
+'   1. API REST (point d'entrée)
+'   2. composants appelés seulement par l'API
+'   3. composants partagés (réservations, paiements)
+'   4. persistance
 title Diagramme de composants (vue interne) : composant complexe SystèmeComplexeSportif
 
 skinparam shadowing false
 skinparam componentStyle uml2
-skinparam nodesep 40
-skinparam ranksep 50
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 55
 skinparam component {
   BackgroundColor #F5F5F5
   BorderColor #444444
@@ -76,66 +82,77 @@ component "SystèmeComplexeSportif" as Sys {
   portout "pPaiementEnLigne" as pGw
   portout "pDonnees" as pDb
 
+  ' --- Couche 1 : point d'entrée ---
   component "API REST" as API
 
+  ' --- Couche 2 : composants appelés seulement par l'API ---
   component "Utilisateurs\n(AuthController,\nUtilisateurController)" as Users
-  component "InstallationsReservations\n(InstallationController,\nReservationController)" as Resa
   component "Activites\n(CoursController,\nTournoiController)" as Act
   component "AbonnementsTarifs\n(AbonnementController,\nTarifController)" as Abo
-  component "PaiementsCommunication\n(PaiementController,\nNotificationService)" as Pay
   component "Statistiques\n(StatistiqueController)" as Stats
+
+  ' --- Couche 3 : composants partagés ---
+  component "InstallationsReservations\n(InstallationController,\nReservationController)" as Resa
+  component "PaiementsCommunication\n(PaiementController,\nNotificationService)" as Pay
+
+  ' --- Couche 4 : données ---
   component "Persistance\n(accès aux données)" as DAO
 
   interface "IUtilisateur" as IUser
-  interface "IReservation" as IResa
   interface "IActivite" as IAct
   interface "IAbonnement" as IAbo
+  interface "IStatistique" as IStats
+  interface "IReservation" as IResa
   interface "IPaiement" as IPay
   interface "INotification" as INotif
-  interface "IStatistique" as IStats
   interface "IPersistance" as IData
 
-  ' Port d'entrée -> API
-  pApi --> API : <<delegate>>
+  ' Alignement des couches (liens invisibles, sans signification UML)
+  Users -[hidden]right- Act
+  Act -[hidden]right- Abo
+  Abo -[hidden]right- Stats
+  Resa -[hidden]right- Pay
+  IUser -[hidden]right- IAct
+  IAct -[hidden]right- IAbo
+  IAbo -[hidden]right- IStats
 
-  ' Interfaces requises par l'API
-  API --( IUser
-  API --( IResa
-  API --( IAct
-  API --( IAbo
-  API --( IPay
-  API --( IStats
+  pApi -down-> API : <<delegate>>
 
-  ' Interfaces fournies
-  IUser -- Users
-  IResa -- Resa
-  IAct -- Act
-  IAbo -- Abo
-  IPay -- Pay
-  INotif -- Pay
-  IStats -- Stats
-  IData -- DAO
+  ' Interfaces requises par l'API (socket) / fournies (lollipop)
+  API -down-( IUser
+  API -down-( IAct
+  API -down-( IResa
+  API -down-( IPay
+  API -down-( IAbo
+  API -down-( IStats
+  IUser -down- Users
+  IAct -down- Act
+  IAbo -down- Abo
+  IStats -down- Stats
+  IResa -down- Resa
+  IPay -down- Pay
+  INotif -down- Pay
 
   ' Dépendances entre composants métier
-  Act --( IResa : réserver les terrains /\nvérifier la disponibilité
-  Resa --( IPay
-  Abo --( IPay
-  Act --( IPay : frais d'inscription
-  Users --( INotif : code 2FA
-  Resa --( INotif : confirmation / rappel
+  Act -down-( IResa
+  Act -down-( IPay
+  Abo -down-( IPay
+  Resa -right-( IPay
+  Users -down-( INotif
+  Resa -down-( INotif
 
   ' Persistance
-  Users --( IData
-  Resa --( IData
-  Act --( IData
-  Abo --( IData
-  Pay --( IData
-  Stats --( IData
+  IData -down- DAO
+  Users -down-( IData
+  Act -down-( IData
+  Abo -down-( IData
+  Stats -down-( IData
+  Resa -down-( IData
+  Pay -down-( IData
 
-  ' Ports de sortie
-  Pay --> pMsg : <<delegate>>
-  Pay --> pGw : <<delegate>>
-  DAO --> pDb : <<delegate>>
+  Pay -down-> pMsg : <<delegate>>
+  Pay -down-> pGw : <<delegate>>
+  DAO -down-> pDb : <<delegate>>
 }
 
 component "Service SMS / Email" as SMS <<système externe>>
@@ -145,14 +162,13 @@ interface "IEnvoiMessage" as ISms
 interface "IPaiementEnLigne" as IGw
 interface "SQL / JDBC" as ISql
 
-Web --( IApi
-Mobile --( IApi
-IApi -- pApi
-
-pMsg --( ISms
-ISms -- SMS
-pGw --( IGw
-IGw -- Gateway
-pDb --( ISql
-ISql -- DB
+Web -down-( IApi
+Mobile -down-( IApi
+IApi -down- pApi
+pMsg -down-( ISms
+ISms -down- SMS
+pGw -down-( IGw
+IGw -down- Gateway
+pDb -down-( ISql
+ISql -down- DB
 @enduml
