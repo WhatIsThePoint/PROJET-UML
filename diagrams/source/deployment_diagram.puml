@@ -1,11 +1,18 @@
-' Diagramme de déploiement : application web et mobile, serveur d'application,
-' serveur de base de données et systèmes externes (SMS / Email, paiement).
+' Diagramme de déploiement (notation du cours) :
+'   - noeuds «device» et «executionEnvironment», imbrication des noeuds
+'   - artefacts «artifact» (fichiers concrets) en représentation inclusive
+'   - liens «manifest» entre artefacts et composants
+'   - connexions stéréotypées par le protocole de communication
+' Technologies retenues (le rapport n'en impose pas) : Java / Apache Tomcat,
+' MySQL, Android.
 
 @startuml DiagrammeDeploiement
 title Diagramme de déploiement : système de gestion du complexe sportif
 
 skinparam shadowing false
 skinparam linetype polyline
+skinparam nodesep 50
+skinparam ranksep 60
 skinparam node {
   BackgroundColor #F5F5F5
   BorderColor #444444
@@ -14,51 +21,56 @@ skinparam artifact {
   BackgroundColor #FFFFFF
   BorderColor #444444
 }
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+}
 skinparam ArrowColor #444444
 
 ' ===================== Postes utilisateurs =====================
-node "Ordinateur\n(client, coach, admin)" as PC <<device>> {
+node "Ordinateur\n(client, coach, réceptionniste, admin)" as PC <<device>> {
   node "Navigateur web" as Browser <<executionEnvironment>> {
-    artifact "Application Web" as WebApp
-  }
-}
-
-node "Poste de la réception" as Desk <<device>> {
-  node "Navigateur web" as DeskBrowser <<executionEnvironment>> {
-    artifact "Application Web\n(espace réceptionniste)" as DeskApp
+    artifact "index.html" as WebArt <<artifact>>
   }
 }
 
 node "Smartphone\n(client, coach)" as Phone <<device>> {
-  node "Android / iOS" as MobileOS <<executionEnvironment>> {
-    artifact "Application Mobile" as MobileApp
+  node "Android" as Android <<executionEnvironment>> {
+    artifact "complexe-sportif.apk" as Apk <<artifact>>
   }
 }
 
-' ===================== Infrastructure du complexe =====================
+' ===================== Serveurs =====================
 node "Serveur d'application" as AppServer <<device>> {
-  node "Serveur web" as WebServer <<executionEnvironment>> {
-    artifact "Application Web\n(fichiers statiques)" as WebStatic
-  }
-  node "Environnement d'exécution" as Runtime <<executionEnvironment>> {
-    artifact "API REST\n(contrôleurs + accès aux données)" as Backend
+  node "Apache Tomcat" as Tomcat <<executionEnvironment>> {
+    artifact "complexe-sportif.war" as War <<artifact>>
   }
 }
 
 node "Serveur de base de données" as DbServer <<device>> {
-  node "SGBD relationnel" as Sgbd <<executionEnvironment>> {
-    database "Base de données\ncomplexe sportif" as DB
+  node "MySQL Server" as Mysql <<executionEnvironment>> {
+    artifact "complexe_sportif.sql" as Sql <<artifact>>
   }
 }
 
 ' ===================== Systèmes externes =====================
-node "Service SMS / Email" as SmsNode <<système externe>>
-node "Passerelle de paiement" as GatewayNode <<système externe>>
+node "Serveur SMS / Email" as SmsNode <<système externe>>
+node "Serveur de la passerelle\nde paiement" as GatewayNode <<système externe>>
 
-' ===================== Chemins de communication =====================
+' ===================== Composants manifestés =====================
+component "Application Web" as CWeb
+component "Application Mobile" as CMobile
+component "SystèmeComplexeSportif" as CSys
+component "Base de données" as CDb
+
+WebArt ..> CWeb : <<manifest>>
+Apk ..> CMobile : <<manifest>>
+War ..> CSys : <<manifest>>
+Sql ..> CDb : <<manifest>>
+
+' ===================== Connexions entre noeuds =====================
 PC -- AppServer : <<HTTPS>>
-Desk -- AppServer : <<HTTPS>>
-Phone -- AppServer : <<HTTPS / REST>>
+Phone -- AppServer : <<HTTPS>>
 AppServer -- DbServer : <<TCP/IP>>
 AppServer -- SmsNode : <<HTTPS / SMTP>>
 AppServer -- GatewayNode : <<HTTPS>>

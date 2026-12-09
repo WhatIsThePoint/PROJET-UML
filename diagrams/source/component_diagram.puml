@@ -1,80 +1,158 @@
-' Diagramme de composants : architecture Interface / Contrôleur / Base de données.
-' Les composants métier reprennent les paquetages du diagramme de classes
-' et les contrôleurs des diagrammes de séquence.
+' Diagramme de composants (vue boîte noire + composant complexe).
+' Notation du cours :
+'   - interface fournie : trait + petit cercle (lollipop)
+'   - interface requise : trait + demi-cercle (socket)
+'   - composant complexe : sous-composants, ports et liens «delegate»
+' Vue interne : un sous-composant par paquetage métier du diagramme de classes
+' (Table 8 du rapport). AuthController, TournoiController et PaiementController
+' sont ceux des diagrammes de séquence.
 
 @startuml DiagrammeComposants
-title Diagramme de composants : système de gestion du complexe sportif
+title Diagramme de composants (vue boîte noire) : système de gestion du complexe sportif
 
 skinparam shadowing false
 skinparam componentStyle uml2
-skinparam nodesep 40
-skinparam ranksep 60
 skinparam component {
   BackgroundColor #F5F5F5
   BorderColor #444444
   ArrowColor #444444
 }
-skinparam package {
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+}
+
+component "Application Web" as Web
+component "Application Mobile" as Mobile
+component "SystèmeComplexeSportif" as Sys
+component "Service SMS / Email" as SMS <<système externe>>
+component "Passerelle de paiement" as Gateway <<système externe>>
+component "Base de données\n(MySQL)" as DB
+
+interface "IServicesComplexe" as IApi
+interface "IEnvoiMessage" as ISms
+interface "IPaiementEnLigne" as IGw
+interface "SQL / JDBC" as ISql
+
+' Interface fournie par le système, requise par les clients
+Sys -up- IApi
+Web --( IApi
+Mobile --( IApi
+
+' Interfaces requises par le système, fournies par l'extérieur
+SMS -up- ISms
+Sys --( ISms
+Gateway -up- IGw
+Sys --( IGw
+DB -up- ISql
+Sys --( ISql
+@enduml
+
+@startuml DiagrammeComposantsInterne
+title Diagramme de composants (vue interne) : composant complexe SystèmeComplexeSportif
+
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam component {
+  BackgroundColor #F5F5F5
+  BorderColor #444444
+  ArrowColor #444444
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
   BorderColor #444444
 }
 top to bottom direction
 
-' ===================== Présentation (Interface) =====================
-package "Présentation" {
-  component "Application Web" as Web
-  component "Application Mobile" as Mobile
-}
+component "Application Web" as Web
+component "Application Mobile" as Mobile
+interface "IServicesComplexe" as IApi
 
-interface "HTTPS / REST" as IApi
+component "SystèmeComplexeSportif" as Sys {
+  portin "pServices" as pApi
+  portout "pMessages" as pMsg
+  portout "pPaiementEnLigne" as pGw
+  portout "pDonnees" as pDb
 
-' ===================== Serveur d'application =====================
-package "Serveur d'application" {
   component "API REST" as API
 
-  package "Contrôleurs" as Ctrl {
-    component "AuthController" as Auth
-    component "UtilisateurController" as Users
-    component "ReservationController" as Resa
-    component "ActiviteController" as Act
-    component "TournoiController" as Tournoi
-    component "AbonnementController" as Abo
-    component "PaiementController" as Pay
-    component "StatistiqueController" as Stats
-    component "NotificationService" as Notif
-  }
+  component "Utilisateurs\n(AuthController,\nUtilisateurController)" as Users
+  component "InstallationsReservations\n(InstallationController,\nReservationController)" as Resa
+  component "Activites\n(CoursController,\nTournoiController)" as Act
+  component "AbonnementsTarifs\n(AbonnementController,\nTarifController)" as Abo
+  component "PaiementsCommunication\n(PaiementController,\nNotificationService)" as Pay
+  component "Statistiques\n(StatistiqueController)" as Stats
+  component "Persistance\n(accès aux données)" as DAO
 
-  component "Accès aux données" as DAO
+  interface "IUtilisateur" as IUser
+  interface "IReservation" as IResa
+  interface "IActivite" as IAct
+  interface "IAbonnement" as IAbo
+  interface "IPaiement" as IPay
+  interface "INotification" as INotif
+  interface "IStatistique" as IStats
+  interface "IPersistance" as IData
+
+  ' Port d'entrée -> API
+  pApi --> API : <<delegate>>
+
+  ' Interfaces requises par l'API
+  API --( IUser
+  API --( IResa
+  API --( IAct
+  API --( IAbo
+  API --( IPay
+  API --( IStats
+
+  ' Interfaces fournies
+  IUser -- Users
+  IResa -- Resa
+  IAct -- Act
+  IAbo -- Abo
+  IPay -- Pay
+  INotif -- Pay
+  IStats -- Stats
+  IData -- DAO
+
+  ' Dépendances entre composants métier
+  Act --( IResa : réserver les terrains /\nvérifier la disponibilité
+  Resa --( IPay
+  Abo --( IPay
+  Act --( IPay : frais d'inscription
+  Users --( INotif : code 2FA
+  Resa --( INotif : confirmation / rappel
+
+  ' Persistance
+  Users --( IData
+  Resa --( IData
+  Act --( IData
+  Abo --( IData
+  Pay --( IData
+  Stats --( IData
+
+  ' Ports de sortie
+  Pay --> pMsg : <<delegate>>
+  Pay --> pGw : <<delegate>>
+  DAO --> pDb : <<delegate>>
 }
 
-database "Base de données" as DB
-
-' ===================== Systèmes externes =====================
 component "Service SMS / Email" as SMS <<système externe>>
 component "Passerelle de paiement" as Gateway <<système externe>>
+component "Base de données\n(MySQL)" as DB
+interface "IEnvoiMessage" as ISms
+interface "IPaiementEnLigne" as IGw
+interface "SQL / JDBC" as ISql
 
-' ===================== Liens =====================
-' Présentation -> API (interface fournie par l'API)
-API -up- IApi
-Web ..> IApi
-Mobile ..> IApi
+Web --( IApi
+Mobile --( IApi
+IApi -- pApi
 
-' L'API délègue les requêtes aux contrôleurs
-API ..> Ctrl : délègue
-
-' Dépendances entre contrôleurs
-Act ..> Resa : vérifier la disponibilité
-Tournoi ..> Resa : réserver les terrains
-Resa ..> Pay : régler
-Abo ..> Pay : régler
-Tournoi ..> Pay : frais d'inscription
-Auth ..> Notif : envoyer le code
-Pay ..> Notif : confirmation
-
-' Systèmes externes
-Notif ..> SMS : SMS / email
-Pay ..> Gateway : paiement en ligne
-
-' Persistance
-Ctrl ..> DAO : lire / enregistrer
-DAO ..> DB : SQL
+pMsg --( ISms
+ISms -- SMS
+pGw --( IGw
+IGw -- Gateway
+pDb --( ISql
+ISql -- DB
 @enduml
