@@ -1,0 +1,80 @@
+' Diagramme de composants : architecture Interface / Contrôleur / Base de données.
+' Les composants métier reprennent les paquetages du diagramme de classes
+' et les contrôleurs des diagrammes de séquence.
+
+@startuml DiagrammeComposants
+title Diagramme de composants : système de gestion du complexe sportif
+
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam component {
+  BackgroundColor #F5F5F5
+  BorderColor #444444
+  ArrowColor #444444
+}
+skinparam package {
+  BorderColor #444444
+}
+top to bottom direction
+
+' ===================== Présentation (Interface) =====================
+package "Présentation" {
+  component "Application Web" as Web
+  component "Application Mobile" as Mobile
+}
+
+interface "HTTPS / REST" as IApi
+
+' ===================== Serveur d'application =====================
+package "Serveur d'application" {
+  component "API REST" as API
+
+  package "Contrôleurs" as Ctrl {
+    component "AuthController" as Auth
+    component "UtilisateurController" as Users
+    component "ReservationController" as Resa
+    component "ActiviteController" as Act
+    component "TournoiController" as Tournoi
+    component "AbonnementController" as Abo
+    component "PaiementController" as Pay
+    component "StatistiqueController" as Stats
+    component "NotificationService" as Notif
+  }
+
+  component "Accès aux données" as DAO
+}
+
+database "Base de données" as DB
+
+' ===================== Systèmes externes =====================
+component "Service SMS / Email" as SMS <<système externe>>
+component "Passerelle de paiement" as Gateway <<système externe>>
+
+' ===================== Liens =====================
+' Présentation -> API (interface fournie par l'API)
+API -up- IApi
+Web ..> IApi
+Mobile ..> IApi
+
+' L'API délègue les requêtes aux contrôleurs
+API ..> Ctrl : délègue
+
+' Dépendances entre contrôleurs
+Act ..> Resa : vérifier la disponibilité
+Tournoi ..> Resa : réserver les terrains
+Resa ..> Pay : régler
+Abo ..> Pay : régler
+Tournoi ..> Pay : frais d'inscription
+Auth ..> Notif : envoyer le code
+Pay ..> Notif : confirmation
+
+' Systèmes externes
+Notif ..> SMS : SMS / email
+Pay ..> Gateway : paiement en ligne
+
+' Persistance
+Ctrl ..> DAO : lire / enregistrer
+DAO ..> DB : SQL
+@enduml

@@ -1,0 +1,65 @@
+' Diagramme de déploiement : application web et mobile, serveur d'application,
+' serveur de base de données et systèmes externes (SMS / Email, paiement).
+
+@startuml DiagrammeDeploiement
+title Diagramme de déploiement : système de gestion du complexe sportif
+
+skinparam shadowing false
+skinparam linetype polyline
+skinparam node {
+  BackgroundColor #F5F5F5
+  BorderColor #444444
+}
+skinparam artifact {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+}
+skinparam ArrowColor #444444
+
+' ===================== Postes utilisateurs =====================
+node "Ordinateur\n(client, coach, admin)" as PC <<device>> {
+  node "Navigateur web" as Browser <<executionEnvironment>> {
+    artifact "Application Web" as WebApp
+  }
+}
+
+node "Poste de la réception" as Desk <<device>> {
+  node "Navigateur web" as DeskBrowser <<executionEnvironment>> {
+    artifact "Application Web\n(espace réceptionniste)" as DeskApp
+  }
+}
+
+node "Smartphone\n(client, coach)" as Phone <<device>> {
+  node "Android / iOS" as MobileOS <<executionEnvironment>> {
+    artifact "Application Mobile" as MobileApp
+  }
+}
+
+' ===================== Infrastructure du complexe =====================
+node "Serveur d'application" as AppServer <<device>> {
+  node "Serveur web" as WebServer <<executionEnvironment>> {
+    artifact "Application Web\n(fichiers statiques)" as WebStatic
+  }
+  node "Environnement d'exécution" as Runtime <<executionEnvironment>> {
+    artifact "API REST\n(contrôleurs + accès aux données)" as Backend
+  }
+}
+
+node "Serveur de base de données" as DbServer <<device>> {
+  node "SGBD relationnel" as Sgbd <<executionEnvironment>> {
+    database "Base de données\ncomplexe sportif" as DB
+  }
+}
+
+' ===================== Systèmes externes =====================
+node "Service SMS / Email" as SmsNode <<système externe>>
+node "Passerelle de paiement" as GatewayNode <<système externe>>
+
+' ===================== Chemins de communication =====================
+PC -- AppServer : <<HTTPS>>
+Desk -- AppServer : <<HTTPS>>
+Phone -- AppServer : <<HTTPS / REST>>
+AppServer -- DbServer : <<TCP/IP>>
+AppServer -- SmsNode : <<HTTPS / SMTP>>
+AppServer -- GatewayNode : <<HTTPS>>
+@enduml
